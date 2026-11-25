@@ -26,25 +26,55 @@ The bnn_project folder contains:
 
   - weights
 
-  - bnn_mnist.ipynb - This is example code that implements a BNN in Python and is useful for understanding how a BNN works. 
+  - bnn_mnist.py - This is example code that implements a BNN in Python and is useful for understanding how a BNN works. Run it from the ``python`` folder.
 
 * hls folder:
 
   - bnn.cpp - The place where you write your BNN code. Currently, it only contains helper functions to help you unpack the input samples and model weights.
- 
+
   - bnn.h - header file
- 
+
   - bnn_test.cpp - incomplete testbench for each layer and final output
- 
-  - script.tcl - Use this to create your project
- 
-* README.md 
 
-Target Board: xc7z020clg400-1
+  - Makefile, __hls_config__.ini, directives.tcl - Use these to build your project for either board (see below)
 
-Software: Vitis HLS 2022.2 (recommended)
+  - script.tcl - Legacy Vitis HLS 2022.2 script; PYNQ-Z2 only
+
+* README.md
+
+Target Board:
+
+* PYNQ-Z2: ``xc7z020clg400-1``
+* AUP-ZU3: ``xczu3eg-sfvc784-2-e``
+
+Software: Vitis HLS 2024.1 (the Makefile uses the Vitis Unified ``vitis-run`` flow)
 
 Clock Period: 10 ns or 100MHz
+
+Run ``make`` from the ``hls`` folder. ``TARGET`` selects the board; the two boards use separate output folders:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
+
+   * - Step
+     - PYNQ-Z2
+     - AUP-ZU3
+   * - HLS synthesis and report
+     - ``make report``
+     - ``make report TARGET=zu3``
+   * - Bitstream and HWH
+     - ``make bitstream``
+     - ``make bitstream TARGET=zu3``
+   * - HLS component
+     - ``bnn.comp``
+     - ``bnn_zu3.comp``
+   * - Overlay files
+     - ``build/pynq/bnn.bit``, ``build/pynq/bnn.hwh``
+     - ``build/zu3/bnn.bit``, ``build/zu3/bnn.hwh``
+
+``make test`` compiles and runs ``bnn_test.cpp`` and is the same for both boards.
+See :doc:`ZU3-example` (section 5) for build options and the AUP-ZU3 board setup.
 
 
 
@@ -101,7 +131,11 @@ You are provided with an incomplete C++ testbench and a complete Python golden m
 2. Update the C++ testbench with ``#include golden.h``, such that it compares the outputs of every stage of hardware with python-generated golden values from your header. Update ``bnn.cpp`` to use the weights from the header.
 3. Design and implement a functionally correct ``feed_forward_quantized`` function for a binary neural network in HLS. Make sure to use XNOR and popcount operations. Use the testbench you developed to test your design along the way, checking the output of each layer of your network. Your HLS design must match the golden outputs given in the testbench. Hint: Remember to (1) do the XNOR only on valid bits (not padding), and (2) adjust for the difference due to (-1,1) binary from training in Python and (1,0) binary used in hardware.
 4. Optimize your design to increase throughput and minimize latency. Consider optimizations like dataflow, loop unrolling, and pipelining. Provide details and trade-offs of design optimizations in your report.
-5. Demo the project on the PYNQ board. This project does not provide an example Jupyter notebook so you should create a notebook that demos your result.
+5. Demo the project on your board (PYNQ-Z2 or AUP-ZU3). This project does not provide an example Jupyter notebook so you should create a notebook that demos your result. If ``bnn`` uses ``m_axi`` ports, the Makefile keeps the HLS default of 64-bit buffer addresses on both boards. Each pointer then has two registers: the low word at its offset and the high word at offset + 4. Read the offsets from the generated register map (``print(ol.bnn_0.register_map)``) instead of hard-coding them.
+
+   - PYNQ-Z2: write ``buffer.physical_address`` to the low register. The high register stays 0. (If you build in the GUI and disable ``m_axi_addr64`` as in :doc:`axi4`, there is no high register.)
+   - AUP-ZU3: write both halves, ``address & 0xFFFFFFFF`` to the low register and ``address >> 32`` to the high register. Do not disable ``m_axi_addr64``.
+
 6. Provide a report that: (1) documents your testbench integration (2) explains your different optimizations, (3) describes how you decided to interface your HLS IP core, and (4) provides details regarding your notebook demo. 
 
 Note: You can change the interface of the top-level HLS code. If you do, you should explain the rationale for these changes in your report. 
@@ -143,8 +177,8 @@ Your repo must contain a folder named "bnn_project" at the top level. This folde
 
 * Folder **Demo**
 
-  - ``.bit`` and ``.hwh`` files
-  - ``bnn.ipynb`` host file
+  - ``.bit`` and ``.hwh`` files, from the same build for the board you demo on (``build/pynq/`` or ``build/zu3/``)
+  - ``bnn.ipynb`` host file. State in it which board (PYNQ-Z2 or AUP-ZU3) it targets.
 
 **Report:** For this project, you must submit a report describing your testbench integration and your design's implementation. You may add figures, diagrams, tables, or charts to describe your 
 architectures with a short paragraph explaining them. There are no specific questions to answer. Just explain your design. 
